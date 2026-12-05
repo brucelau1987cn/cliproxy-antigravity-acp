@@ -1,8 +1,10 @@
+# Bridge for an existing CPA installation. See docs/DOCKER.md for full-stack mode.
 services:
   bridge:
-    image: ${ACP_IMAGE:-cliproxy-antigravity-acp:0.14.3}
+    image: ${ACP_IMAGE:-ghcr.io/brucelau1987cn/cliproxy-antigravity-acp:latest}
     container_name: antigravity-acp-bridge
     environment:
+      ACP_CLI_BOOTSTRAP: "true"
       ACP_MAX_CONCURRENCY: "4"
       ACP_QUEUE_CAPACITY: "16"
       ACP_QUEUE_TIMEOUT: "30s"
@@ -11,9 +13,15 @@ services:
     user: "10001:10001"
     read_only: true
     cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
+    security_opt: ["no-new-privileges:true"]
     pids_limit: 128
     mem_limit: 1536m
+    healthcheck:
+      test: [CMD, /usr/local/bin/acp-healthcheck]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 180s
     volumes:
       - ./state/home:/home/acp
       - ./state/bridge-token:/run/acp-token:ro

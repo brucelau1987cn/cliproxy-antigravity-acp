@@ -1,4 +1,20 @@
 /* Theme values and control geometry follow CPA Management Center v1.27.4. */
+#model-policy-form { margin-block: 18px; }
+#policy-editor { min-inline-size: 0; border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+#policy-editor legend { padding-inline: 6px; font-weight: 600; }
+#policy-mode { max-inline-size: 100%; min-block-size: 44px; padding: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+.policy-mode-label { margin-inline-end: 12px; }
+.policy-lists { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+.policy-lists label { display: grid; gap: 8px; min-inline-size: 0; }
+.policy-lists textarea { box-sizing: border-box; inline-size: 100%; max-inline-size: 100%; font-family: var(--mono); }
+#save-policy, #reload-policy { min-block-size: 44px; }
+.model-select { display: flex; align-items: center; gap: 14px; min-block-size: 44px; min-inline-size: 0; flex: 1; cursor: pointer; }
+.model-select input { inline-size: 20px; block-size: 20px; flex-shrink: 0; accent-color: var(--success); }
+.model-select input:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
+.model-select .model-info { min-inline-size: 0; }
+.model-select code, .model-select .model-name { overflow-wrap: anywhere; }
+@media (max-width: 640px) { .policy-lists { grid-template-columns: minmax(0,1fr); } .policy-mode-label { display: block; margin-block-end: 8px; } }
+
 :root {
   color-scheme: light;
   --bg: #faf9f5;

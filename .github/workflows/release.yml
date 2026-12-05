@@ -19,6 +19,8 @@ concurrency:
 
 jobs:
   release:
+    # Legacy binary bundles belong to upstream; fork uses container.yml.
+    if: github.repository == 'AndyYJF/cliproxy-antigravity-acp'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

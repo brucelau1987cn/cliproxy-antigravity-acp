@@ -334,6 +334,10 @@ func responses(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	traceRequestedModel(r.Context(), raw)
+	if err := checkRequestedModelPolicy(raw); err != nil {
+		sendError(w, err)
+		return
+	}
 	plan, err := planResponse(raw)
 	if err != nil {
 		sendError(w, err)
@@ -355,6 +359,11 @@ type agentWriter interface {
 }
 
 func runAgentPlan(w http.ResponseWriter, r *http.Request, plan responsePlan, writer agentWriter) {
+	// Translation can reserialize JSON keys; authorize the final execution model.
+	if err := modelPolicies.check(plan.Request.Model); err != nil {
+		sendError(w, err)
+		return
+	}
 	applyNativeWeb(&plan)
 	if sessionReuse(r) {
 		runReusablePlan(w, r, plan, writer)

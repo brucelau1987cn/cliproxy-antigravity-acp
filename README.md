@@ -1,5 +1,8 @@
 # CLIProxy Antigravity ACP
 
+> **本 Fork：模型启用/屏蔽、官方 CLI 更新、Docker Compose pull 升级。**
+> 推荐使用 [Docker 部署与升级说明](DOCKER.md)。以下保留上游说明作参考，其中旧的手工构建步骤不适用于新版预构建镜像。
+
 通过官方 Antigravity CLI 的 ACP 协议，将 Gemini 接入 CLIProxyAPI（CPA），让聊天客户端和 Agent 沿用 CPA 的 API 地址与 API Key。
 
 **当前版本：0.14.3** · [版本记录](CHANGELOG.md) · [Pi 配置](clients/pi/README.md) · [Codex 配置](clients/codex/README.md) · [CPA 主页面集成](management-center/README.md)

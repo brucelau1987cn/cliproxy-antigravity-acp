@@ -23,7 +23,7 @@ import (
 	"time"
 )
 
-var bridgeVersion = "0.12.0"
+var bridgeVersion = "0.15.0"
 
 type object = map[string]any
 type rpcError struct {
@@ -74,7 +74,7 @@ func startACPHome(ctx context.Context, home string) (*acp, error) {
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.Command(env("AGY_BINARY", "/usr/local/bin/agy"), "acp", "--include-default-customizations=false")
+	cmd := exec.Command(officialAGYBinary(), "acp", "--include-default-customizations=false")
 	cmd.Dir = cwd
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Env = accountEnvironment(home)
@@ -428,6 +428,12 @@ func sendError(w http.ResponseWriter, err error) {
 }
 
 func modelList(w http.ResponseWriter, r *http.Request) {
+	serveModelCatalog(w, r, false)
+}
+func adminModelCatalog(w http.ResponseWriter, r *http.Request) {
+	serveModelCatalog(w, r, true)
+}
+func serveModelCatalog(w http.ResponseWriter, r *http.Request, unfiltered bool) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 	a, err := startACP(ctx)
@@ -444,6 +450,12 @@ func modelList(w http.ResponseWriter, r *http.Request) {
 	_, models := s.models()
 	data := []object{}
 	for _, id := range models {
+		if _, err := normalizePolicyID(id); err != nil {
+			continue
+		}
+		if !unfiltered && modelPolicies.check(id) != nil {
+			continue
+		}
 		data = append(data, object{"id": "antigravity-acp/" + id, "object": "model", "owned_by": "antigravity-acp"})
 	}
 	sendJSON(w, 200, object{"object": "list", "data": data})
@@ -455,6 +467,10 @@ func chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	traceRequestedModel(r.Context(), raw)
+	if err := checkRequestedModelPolicy(raw); err != nil {
+		sendError(w, err)
+		return
+	}
 	if isAgentChat(raw) {
 		chatAgent(w, r, raw)
 		return
@@ -659,7 +675,20 @@ func main() {
 		log.Print("Account manager is unavailable")
 		return
 	}
+	if err := modelPolicies.load(env("HOME", "/home/acp")); err != nil {
+		log.Print("Model policy is invalid; model requests are blocked until repaired in management")
+	}
+	if os.Getenv("ACP_CLI_BOOTSTRAP") == "true" {
+		if err = bootstrapOfficialCLI(ctx); err != nil {
+			log.Print(err)
+			os.Exit(1)
+		}
+	}
 	mux := http.NewServeMux()
+	registerOfficialCLIRoutes(mux, secret)
+	mux.HandleFunc("GET /admin/model-policy", handleModelPolicy)
+	mux.HandleFunc("POST /admin/model-policy", handleModelPolicy)
+	mux.HandleFunc("GET /admin/models", withAdmission(adminModelCatalog))
 	mux.HandleFunc("POST /admin/settings", handleNativeWebSettings)
 	mux.HandleFunc("GET /admin/accounts", accounts.handle)
 	mux.HandleFunc("POST /admin/accounts/refresh", accounts.refreshDetails)

@@ -11,6 +11,12 @@ export function resolveACPAction(action: unknown) {
     };
   }
   const routes: Record<string, { method: 'GET' | 'POST'; path: string }> = {
+    'cli-status': {method:'GET',path:'/cli/status'},
+    'cli-check': {method:'POST',path:'/cli/check'},
+    'cli-update': {method:'POST',path:'/cli/update'},
+    'cli-rollback': {method:'POST',path:'/cli/rollback'},
+    'model-policy': { method: 'GET', path: '/model-policy' },
+    'save-model-policy': { method: 'POST', path: '/model-policy' },
     'prompt-rules': { method: 'GET', path: '/prompt-rules' },
     'save-prompt-rules': { method: 'POST', path: '/prompt-rules' },
     'save-settings': { method: 'POST', path: '/settings' },
@@ -44,9 +50,17 @@ export function isACPFrameMessage(
 }
 
 export function resolveACPPayload(action: unknown, value: unknown) {
-  if (action === 'status' || action === 'refresh-models' || action === 'accounts' || action === 'prompt-rules') return undefined;
+  if (action === 'status' || action === 'refresh-models' || action === 'accounts' || action === 'prompt-rules' || action === 'model-policy' || action === 'cli-status') return undefined;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const input = value as Record<string, unknown>;
+  if (action === 'cli-check' || action === 'cli-update' || action === 'cli-rollback') return Object.keys(input).length === 0 ? {} : null;
+  if (action === 'save-model-policy') {
+    if (Object.keys(input).length !== 3 || Object.keys(input).some(key => !['mode','allowlist','denylist'].includes(key))) return null;
+    if (input.mode !== 'all' && input.mode !== 'allowlist') return null;
+    const validList = (list: unknown): list is string[] => Array.isArray(list) && list.length <= 100 && list.every(id => typeof id === 'string' && /^(antigravity-acp\/)?gemini-[A-Za-z0-9][A-Za-z0-9._-]{0,151}$/.test(id));
+    if (!validList(input.allowlist) || !validList(input.denylist) || JSON.stringify(input).length > 16384) return null;
+    return {mode:input.mode,allowlist:input.allowlist,denylist:input.denylist};
+  }
   if (action === 'save-prompt-rules') {
     if (Object.keys(input).some((key) => !['rules', 'revision'].includes(key))) return null;
     if (typeof input.revision !== 'string' || !input.rules || typeof input.rules !== 'object' || Array.isArray(input.rules)) return null;
