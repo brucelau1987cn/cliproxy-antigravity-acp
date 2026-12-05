@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-var pluginVersion = "0.15.0"
+var pluginVersion = "0.15.1"
 
 const resourceBase = "/v0/resource/plugins/antigravity-acp"
 const managementBase = "/v0/management/plugins/antigravity-acp"

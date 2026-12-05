@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 FROM golang:1.26-bookworm AS builder
-ARG VERSION=0.15.0
+ARG VERSION=0.15.1
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -15,14 +15,14 @@ RUN mkdir -p /out/plugins/linux/amd64 && \
     CGO_ENABLED=0 go build -trimpath -buildvcs=false -o /out/acp-healthcheck ./cmd/healthcheck
 
 FROM eceasy/cli-proxy-api:v8.0.69 AS cpa
-ARG VERSION=0.15.0
+ARG VERSION=0.15.1
 ARG REVISION=unknown
 LABEL org.opencontainers.image.source="https://github.com/brucelau1987cn/cliproxy-antigravity-acp" \
       org.opencontainers.image.version="${VERSION}" org.opencontainers.image.revision="${REVISION}"
 COPY --from=builder /out/plugins/ /opt/acp/plugins/
 
 FROM debian:bookworm-slim AS bridge
-ARG VERSION=0.15.0
+ARG VERSION=0.15.1
 ARG REVISION=unknown
 LABEL org.opencontainers.image.source="https://github.com/brucelau1987cn/cliproxy-antigravity-acp" \
       org.opencontainers.image.version="${VERSION}" org.opencontainers.image.revision="${REVISION}"

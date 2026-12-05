@@ -264,7 +264,8 @@ func handle(method string, raw []byte) (any, error) {
 				}
 			}
 		}
-		rememberCatalog(reply.Body)
+		// The provider catalog is policy-filtered; only authenticated discovery
+		// may update the management catalog, so blocked models remain selectable.
 		return object{"Provider": provider, "Models": models}, nil
 	case "executor.execute", "executor.execute_stream":
 		var req struct {

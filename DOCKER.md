@@ -30,8 +30,8 @@ Bridge 和 CPA 插件镜像一起更新，插件放在 CPA 镜像的 `/opt/acp/p
 固定版本示例（两个组件必须配套）：
 
 ```dotenv
-ACP_IMAGE=ghcr.io/brucelau1987cn/cliproxy-antigravity-acp:0.15.0
-ACP_CPA_IMAGE=ghcr.io/brucelau1987cn/cliproxy-antigravity-acp:cpa-0.15.0
+ACP_IMAGE=ghcr.io/brucelau1987cn/cliproxy-antigravity-acp:0.15.1
+ACP_CPA_IMAGE=ghcr.io/brucelau1987cn/cliproxy-antigravity-acp:cpa-0.15.1
 ```
 
 回退镜像：将两个变量改为同一已发布的旧版本，再运行 pull/up；这不会回退持久化 CLI。CLI 回退在管理页单独操作。
@@ -52,7 +52,7 @@ docker compose up -d
 
 ## 模型策略
 
-管理页先读取官方模型目录，之后按需要开启“仅允许选定模型”或填写屏蔽列表。白名单模式可以选择零个模型（全部禁用），屏蔽列表优先。只暴露官方当前账号实际可用的 Gemini 模型，不能通过写入名称制造不存在的模型。Chat Completions、Responses、工具与复用会话的新请求均执行服务端策略；已有进行中的请求不强杀。CPA 可能缓存 `/v1/models`，保存规则后按页面提示重新加载 CPA 插件同步目录；即使客户端仍缓存旧模型名，Bridge 仍会阻止调用。
+管理页连接后自动加载当前账号的官方模型目录，在列表中选择要使用或屏蔽的模型，无需手输模型名称。支持全选/取消全选，保存时使用官方返回的准确 ID。加载失败会提示检查 OAuth 登录和连接，不提供猜测模型。白名单模式可以选择零个模型（全部禁用），屏蔽列表优先。只暴露官方当前账号实际可用的 Gemini 模型，不能通过写入名称制造不存在的模型。Chat Completions、Responses、工具与复用会话的新请求均执行服务端策略；已有进行中的请求不强杀。CPA 可能缓存 `/v1/models`，保存规则后按页面提示重新加载 CPA 插件同步目录；即使客户端仍缓存旧模型名，Bridge 仍会阻止调用。
 
 ## 官方 CLI 更新
 
