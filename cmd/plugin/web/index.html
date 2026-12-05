@@ -7,9 +7,9 @@
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
 <section class="metrics" aria-label="通道概况">
 <article class="metric"><p>桥接服务</p><strong id="bridge-state">待连接</strong><span id="bridge-detail">连接管理会话后查看</span></article>
-<article class="metric"><p>可用 Gemini 模型</p><strong id="model-count">—</strong><span id="catalog-time">尚未读取模型目录</span></article>
+<article class="metric"><p>官方目录模型</p><strong id="model-count">—</strong><span id="catalog-time">尚未读取模型目录</span></article>
 <article class="metric"><p>处理中请求</p><strong id="active-count">—</strong><span>当前桥接服务的并发请求</span></article>
-<article class="metric"><p>插件版本</p><strong id="plugin-version">0.15.0</strong><span id="bridge-version">桥接版本待获取</span></article>
+<article class="metric"><p>插件版本</p><strong id="plugin-version">0.15.1</strong><span id="bridge-version">桥接版本待获取</span></article>
 </section>
 <section class="panel route-panel" id="request-route" aria-labelledby="route-title">
 <div class="section-head"><div><p class="eyebrow">REQUEST ROUTE</p><h2 id="route-title">请求路由</h2><p>查看当前通道状态、会话复用统计与实际请求记录。</p></div><div class="route-actions"><label class="route-auto"><input type="checkbox" id="route-auto" checked><span>每 5 秒自动刷新</span></label><span id="route-state" class="badge">等待状态</span><button id="refresh-route" class="quiet" disabled>刷新路由 ↻</button></div></div>
@@ -45,14 +45,17 @@
 <div id="accounts" class="account-list"><p class="empty">连接管理会话后查看账号。</p></div><p class="footnote">凭证由官方 CLI 保存在服务器，不在页面显示或下载。新账号需手动切换；切换只影响后续请求。已有登录会保留。配额按需查询，成功结果缓存 5 分钟；仅展示 Gemini 配额。</p>
 <div id="oauth-panel" class="oauth-panel" hidden><div class="section-head"><h3>添加 Antigravity 账号</h3><button id="oauth-close" class="quiet">收起</button></div><form id="oauth-start-form"><label for="account-label">账号备注</label><div class="input-row"><input id="account-label" maxlength="80" placeholder="例如：个人 Pro" required><button id="oauth-start" class="primary" type="submit">生成授权链接</button></div></form>
 <p id="oauth-status" class="footnote" role="status" aria-live="polite"></p><div id="oauth-authorize" hidden><p class="footnote">1. 在新标签页打开 Google 授权链接，选择要添加的账号。</p><div class="oauth-actions"><a id="oauth-link" class="button-link" target="_blank" rel="noopener noreferrer">打开 Google 授权</a><button id="oauth-copy">复制链接</button></div><p class="footnote">2. 授权后复制最终页面的完整地址或授权码。即使回调页面无法打开，也可以复制地址栏中的地址。</p><form id="oauth-complete-form"><label class="field-label" for="oauth-code">回调地址或授权码</label><div class="input-row"><input id="oauth-code" type="password" autocomplete="off" placeholder="粘贴本次授权的回调地址或授权码" required><button id="oauth-complete" class="primary" type="submit">完成登录</button></div></form></div><button id="oauth-cancel" class="quiet" hidden>取消本次登录</button></div></section>
-<section class="panel"><div class="section-head"><div><h2>模型目录</h2><p id="model-description">使用完整模型名称，在聊天客户端或 Codex CLI 中选择 ACP 通道。</p></div><div class="actions"><button id="refresh-status" disabled>刷新状态</button><button id="refresh-models" class="primary" disabled>更新模型目录</button></div></div>
+<section class="panel"><div class="section-head"><div><h2>模型目录</h2><p id="model-description">自动读取当前账号的官方模型，再勾选要使用或屏蔽的模型，无需填写模型 ID。</p></div><div class="actions"><button id="refresh-status" disabled>刷新状态</button><button id="refresh-models" class="primary" disabled>更新模型目录</button></div></div>
 <div class="toolbar"><label class="search-label" for="model-search">查找模型</label><input id="model-search" type="search" placeholder="输入模型名称" disabled><span class="muted">更新目录只发现模型，不发送聊天请求</span></div>
 <form id="model-policy-form">
 <fieldset id="policy-editor" disabled><legend>模型开放策略</legend>
-<label class="policy-mode-label" for="policy-mode">开放模式</label><select id="policy-mode"><option value="all">全部官方 Gemini 模型（默认）</option><option value="allowlist">仅开放白名单（可不选任何模型）</option></select>
-<p class="footnote">下方勾选模型即可启用或屏蔽。黑名单优先；白名单为空时不开放任何模型。策略跨账号保存，重启后保留。</p>
-<div class="policy-lists"><label for="policy-allowlist">白名单（每行一个模型 ID）<textarea id="policy-allowlist" rows="4" spellcheck="false" placeholder="gemini-4-argon"></textarea></label><label for="policy-denylist">黑名单（每行一个模型 ID）<textarea id="policy-denylist" rows="4" spellcheck="false" placeholder="antigravity-acp/gemini-4-hydrogen"></textarea></label></div>
-<p class="footnote">接受原始 Gemini ID 或完整前缀 ID。可以预存暂不可用的 ID，但只会开放当前官方目录中确实存在的模型；新模型出现后先更新目录再勾选，不会凭名称创建模型。</p>
+<label class="policy-mode-label" for="policy-mode">选择方式</label><select id="policy-mode" aria-describedby="policy-explanation"><option value="all">屏蔽勾选的模型，其余可用</option><option value="allowlist">仅使用勾选的模型</option></select>
+<div class="policy-bulk"><button id="policy-select-view" type="button">勾选当前搜索结果</button><button id="policy-clear-view" type="button">清空当前搜索结果勾选</button><span id="policy-view-count" class="muted"></span></div>
+<p id="policy-summary" role="status" aria-live="polite" class="footnote">等待官方目录</p>
+<p id="policy-explanation" class="footnote">连接后读取已保存策略。</p>
+<p class="footnote">勾选和切换方式仅修改草稿，点击保存后生效。策略跨账号保存，重启后保留。</p>
+<div id="policy-overrides" class="policy-stale"></div>
+<div id="policy-stale" class="policy-stale"></div>
 </fieldset><div class="rules-footer"><span id="policy-save-state" role="status" aria-live="polite">连接后加载模型策略</span><div class="actions"><button id="reload-policy" type="button" disabled>重新加载策略</button><button id="save-policy" type="submit" class="primary" disabled>保存模型策略</button></div></div>
 </form>
 <div id="models" class="model-list"><p class="empty">连接后显示最近一次成功获取的模型目录。</p></div>

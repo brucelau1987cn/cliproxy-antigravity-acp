@@ -4,16 +4,22 @@
 #policy-editor legend { padding-inline: 6px; font-weight: 600; }
 #policy-mode { max-inline-size: 100%; min-block-size: 44px; padding: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; font: inherit; }
 .policy-mode-label { margin-inline-end: 12px; }
-.policy-lists { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
-.policy-lists label { display: grid; gap: 8px; min-inline-size: 0; }
-.policy-lists textarea { box-sizing: border-box; inline-size: 100%; max-inline-size: 100%; font-family: var(--mono); }
+.policy-bulk { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-block:16px 0; }
+.policy-stale { display:grid; gap:10px; margin-block-start:14px; }
+.policy-stale-chip { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; border:1px dashed var(--border); border-radius:8px; padding:10px; min-inline-size:0; }
+.policy-stale-chip code { flex-basis:100%; overflow-wrap:anywhere; }
+.policy-stale-chip span { flex:1; min-inline-size:0; color:var(--muted); font-size:12px; }
+.policy-bulk button,.policy-stale button,#refresh-models,#refresh-status,.model-row button { min-block-size:44px; }
+.policy-bulk button { white-space:normal; }
+.model-select { margin-block-end:0; }
+.model-policy-state { display:block; margin-block-start:4px; color:var(--muted); font-size:12px; font-weight:400; }
 #save-policy, #reload-policy { min-block-size: 44px; }
 .model-select { display: flex; align-items: center; gap: 14px; min-block-size: 44px; min-inline-size: 0; flex: 1; cursor: pointer; }
 .model-select input { inline-size: 20px; block-size: 20px; flex-shrink: 0; accent-color: var(--success); }
 .model-select input:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
 .model-select .model-info { min-inline-size: 0; }
 .model-select code, .model-select .model-name { overflow-wrap: anywhere; }
-@media (max-width: 640px) { .policy-lists { grid-template-columns: minmax(0,1fr); } .policy-mode-label { display: block; margin-block-end: 8px; } }
+@media (max-width: 640px) { .policy-mode-label { display:block; margin-block-end:8px; } .model-row { flex-wrap:wrap; } .model-select { flex-basis:100%; } .model-row button { margin-inline-start:auto; } .policy-bulk button { flex:1 1 100%; } }
 
 :root {
   color-scheme: light;

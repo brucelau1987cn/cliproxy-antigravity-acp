@@ -4,7 +4,7 @@ import { deriveAuthFileIdentity, resolveAntigravityGroupLabelKey, resolveAntigra
 const $ = id => document.getElementById(id);
 const api = '/v0/management/plugins/antigravity-acp';
 let managementKey = '', modelIDs = [], busy = false, embedded = false;
-let statusRunning = false, catalogFingerprint = '', requestFingerprint = '';
+let statusRunning = false, requestFingerprint = '';
 const channel = 'antigravity-acp-management-v1';
 const pending = new Map();
 let sequence = 0;
@@ -30,17 +30,23 @@ function notice(text, error = false) { $('notice').textContent=text; $('notice')
 function controls() { policyControls(); promptControls(); $('native-web-toggle').disabled=(!managementKey&&!embedded)||busy||!nativeWebOnline; for (const id of ['refresh-status','refresh-route','refresh-models','refresh-accounts','add-account']) $(id).disabled=(!managementKey&&!embedded)||busy; for(const button of document.querySelectorAll('.account-actions button,.account-edit button'))button.disabled=busy||button.dataset.locked==='true'; $('connect').disabled=busy; $('disconnect').disabled=busy; $('model-search').disabled=!managementKey&&!embedded; }
 function clock(value) { return value ? new Date(value).toLocaleString('zh-CN',{hour12:false}) : '尚未获取'; }
 function renderCatalog(data) {
- const fingerprint=JSON.stringify(data);if(fingerprint===catalogFingerprint)return;catalogFingerprint=fingerprint;
  modelIDs=Array.isArray(data.models)?data.models:[];
  $('model-count').textContent=data.checked_at?modelIDs.length:'—';
  $('catalog-time').textContent=data.checked_at?'目录更新于 '+clock(data.checked_at):'尚未获取目录';
  $('catalog-error').hidden=!data.error; $('catalog-error').textContent=data.error||'';
- renderModels();
+ renderModels();syncPolicyChecks();
 }
+function filteredModelIDs(){const query=$('model-search').value.toLowerCase().trim();return modelIDs.filter(id=>id.toLowerCase().includes(query));}
 function renderModels() {
- const query=$('model-search').value.toLowerCase().trim(); const shown=modelIDs.filter(id=>id.toLowerCase().includes(query));$('models').replaceChildren();
+ const shown=filteredModelIDs();$('models').replaceChildren();
  if(!shown.length) {const p=document.createElement('p');p.className='empty';p.textContent=modelIDs.length?'没有匹配的模型，请调整搜索内容。':'暂无模型。点击“更新模型目录”读取当前账号可用的 Gemini 模型。';$('models').append(p);return;}
- for(const id of shown) {const row=document.createElement('div');row.className='model-row';const info=document.createElement('div');info.className='model-info';const title=document.createElement('span');title.className='model-name';title.textContent=names[id.replace('antigravity-acp/','')]||id.replace('antigravity-acp/','');const code=document.createElement('code');code.textContent=id;info.append(title,code);const button=document.createElement('button');button.textContent='复制名称';button.setAttribute('aria-label','复制 '+id);button.addEventListener('click',()=>copy(id,button));const label=document.createElement('label');label.className='model-select';const check=document.createElement('input');check.type='checkbox';check.dataset.model=id.replace('antigravity-acp/','');const rawID=id.replace('antigravity-acp/','');check.checked=policyAllows(rawID);check.disabled=!policyLoaded||busy||(!managementKey&&!embedded);check.setAttribute('aria-label','开放 '+id);check.addEventListener('change',()=>togglePolicyModel(rawID,check.checked));label.append(check,info);row.append(label,button);$('models').append(row);}
+ for(const id of shown) {
+  const rawID=rawModelID(id),row=element('div','model-row'),info=element('div','model-info');
+  info.append(element('span','model-name',rawID),element('code','',id),element('span','model-policy-state',''));
+  const button=element('button','','复制名称');button.type='button';button.setAttribute('aria-label','复制 '+id);button.addEventListener('click',()=>copy(id,button));
+  const label=element('label','model-select'),check=document.createElement('input');check.type='checkbox';check.dataset.model=rawID;check.checked=policySelected(rawID);check.disabled=!policyLoaded||!catalogReady||busy||(!managementKey&&!embedded);check.setAttribute('aria-describedby','policy-explanation');check.addEventListener('change',()=>togglePolicyModel(rawID,check.checked));
+  label.append(check,info);row.append(label,button);$('models').append(row);
+ }
 }
 async function copy(text,button) {try {if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);}else{const el=document.createElement('textarea');el.value=text;el.setAttribute('aria-label','待复制内容');document.body.append(el);el.select();const ok=document.execCommand('copy');el.remove();if(!ok)throw new Error();}const previous=button.textContent;button.textContent='已复制';setTimeout(()=>button.textContent=previous,1500);}catch{notice('复制失败，请手动选择并复制文本。',true);}}
 async function request(path,method='GET',body) {
@@ -48,7 +54,7 @@ async function request(path,method='GET',body) {
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),method==='POST'?45000:12000);
  try {const response=await fetch(api+path,{method,headers:{Authorization:'Bearer '+managementKey,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'omit',signal:controller.signal});
   if(response.status===401||response.status===403){disconnect();throw new Error('管理密钥无效或未获准远程访问，请检查后重新连接。');}
-  const data=await response.json();if(!response.ok){if(data.catalog)renderCatalog(data.catalog);throw new Error(typeof data.error==='string'?data.error:'请求失败（HTTP '+response.status+'）');}return data;
+  const data=await response.json();if(!response.ok){throw new Error(typeof data.error==='string'?data.error:'请求失败（HTTP '+response.status+'）');}return data;
  }catch(error){if(error.name==='AbortError')throw new Error('请求超时，请检查服务状态后重试。');throw error;}finally{clearTimeout(timer);}
 }
 function renderRoute(data) {
@@ -106,7 +112,7 @@ async function status(refreshAccounts=true) {
  const data=await request('/status');if(!managementKey&&!embedded)return;
  $('login-panel').hidden=true;$('disconnect').hidden=embedded;$('session-state').textContent=embedded?'已连接 CPA 主页面':'管理会话已连接';$('session-state').className='badge connected';
  const online=data.bridge.online;$('bridge-state').textContent=online?'运行中':'无法连接';$('bridge-state').className=online?'good':'bad';$('bridge-detail').textContent=online?'内部连接正常':data.bridge.message;
- $('active-count').textContent=online?data.bridge.active_requests:'—';$('plugin-version').textContent=data.plugin_version;$('bridge-version').textContent=online?'桥接版本 '+data.bridge.version:'桥接版本不可用';$('updated-at').textContent='状态检查于 '+clock(data.checked_at);renderCatalog(data.catalog);renderRoute(data);if(refreshAccounts){await loadAccounts();if(!rulesLoaded)await loadRules();if(!policyLoaded)await loadModelPolicy();}return data;
+ $('active-count').textContent=online?data.bridge.active_requests:'—';$('plugin-version').textContent=data.plugin_version;$('bridge-version').textContent=online?'桥接版本 '+data.bridge.version:'桥接版本不可用';$('updated-at').textContent='状态检查于 '+clock(data.checked_at);renderRoute(data);if(refreshAccounts){const results=await Promise.allSettled([loadAccounts(),...(!rulesLoaded?[loadRules()]:[]),...(!policyLoaded?[loadModelPolicy()]:[]),...(!catalogReady?[discoverModels()]:[])]);const errors=results.filter(item=>item.status==='rejected').map(item=>item.reason.message);if(errors.length)notice(errors.join('；'),true);}return data;
  } finally {statusRunning=false;}
 }
 async function pollRoute() {
@@ -183,13 +189,20 @@ function paintRequestSelection(){
  const facts=$('request-detail').querySelectorAll('dd');facts[1].textContent=duration(item);facts[2].textContent=(Number(item.queue_ms||0)/1000).toFixed(2)+' 秒';
 }
 
-function disconnect(){policyLoaded=false;policyDirty=false;$('policy-allowlist').value='';$('policy-denylist').value='';$('policy-mode').value='all';$('policy-save-state').textContent='连接后加载模型策略';rulesLoaded=false;rulesEditable=false;rulesDirty=false;rulesRevisionValue='';$('rule-words').value='';$('rule-replacements').replaceChildren();$('rule-patterns').replaceChildren();$('rules-state').textContent='待连接';$('rules-save-state').textContent='连接后加载共享规则';renderRoute();renderRouteAccount();clearTimeout(oauthTimer);oauthJob=null;$('accounts').replaceChildren();$('oauth-panel').hidden=true;$('oauth-code').value='';managementKey='';$('management-key').value='';$('login-panel').hidden=false;$('disconnect').hidden=true;$('session-state').textContent='未连接管理会话';$('session-state').className='badge';$('bridge-state').textContent='待连接';$('bridge-state').className='';$('bridge-detail').textContent='连接管理会话后查看';$('active-count').textContent='—';$('bridge-version').textContent='桥接版本待获取';$('updated-at').textContent='尚未检查服务状态';renderCatalog({models:[]});controls();}
+function disconnect(){policyLoaded=false;policyDirty=false;catalogReady=false;policyDraft={mode:'all',allowlist:[],denylist:[]};$('policy-mode').value='all';$('policy-save-state').textContent='连接后加载模型策略';rulesLoaded=false;rulesEditable=false;rulesDirty=false;rulesRevisionValue='';$('rule-words').value='';$('rule-replacements').replaceChildren();$('rule-patterns').replaceChildren();$('rules-state').textContent='待连接';$('rules-save-state').textContent='连接后加载共享规则';renderRoute();renderRouteAccount();clearTimeout(oauthTimer);oauthJob=null;$('accounts').replaceChildren();$('oauth-panel').hidden=true;$('oauth-code').value='';managementKey='';$('management-key').value='';$('login-panel').hidden=false;$('disconnect').hidden=true;$('session-state').textContent='未连接管理会话';$('session-state').className='badge';$('bridge-state').textContent='待连接';$('bridge-state').className='';$('bridge-detail').textContent='连接管理会话后查看';$('active-count').textContent='—';$('bridge-version').textContent='桥接版本待获取';$('updated-at').textContent='尚未检查服务状态';renderCatalog({models:[]});controls();}
 async function action(fn){if(busy)return;busy=true;controls();notice('');try{await fn();}catch(e){notice(e.message||'请求失败，请稍后重试。',true);}finally{busy=false;controls();}}
 $('login-form').addEventListener('submit',e=>{e.preventDefault();action(async()=>{managementKey=$('management-key').value.trim();if(!managementKey)throw new Error('请输入 CPA 管理密钥。');try{await status();$('management-key').value='';}catch(e){disconnect();throw e;}});});
 $('disconnect').addEventListener('click',()=>{disconnect();notice('管理会话已断开。');});
-$('refresh-status').addEventListener('click',()=>action(async()=>{await status();notice('服务状态已刷新。');}));
-$('refresh-models').addEventListener('click',()=>action(async()=>{const button=$('refresh-models');button.textContent='正在获取…';try{const data=await request('/models/refresh','POST');renderCatalog(data.catalog);notice('模型目录已更新，共 '+modelIDs.length+' 个 Gemini 模型。');}finally{button.textContent='更新模型目录';}}));
-$('model-search').addEventListener('input',renderModels);
+$('refresh-status').addEventListener('click',()=>action(()=>status()));
+async function discoverModels(){
+ const button=$('refresh-models');button.textContent='正在获取…';catalogReady=false;policyControls();
+ try{const data=await request('/models/refresh','POST');if(!data.catalog||!Array.isArray(data.catalog.models)||!data.catalog.checked_at||data.catalog.error)throw new Error('官方目录未成功返回');catalogReady=true;renderCatalog(data.catalog);}
+ catch(error){$('catalog-error').hidden=false;$('catalog-error').textContent='模型发现失败：'+error.message+'。请先添加或切换 OAuth 登录账号，再点击“更新模型目录”重试。';$('catalog-time').textContent=modelIDs.length?'上次成功目录 · 当前账号可用性未验证':'尚未成功读取官方目录';syncPolicyChecks();throw error;}
+ finally{button.textContent='更新模型目录';policyControls();}
+}
+$('refresh-models').addEventListener('click',()=>action(discoverModels));
+$('model-search').addEventListener('input',()=>{renderModels();syncPolicyChecks();});
+for(const [id,checked] of [['policy-select-view',true],['policy-clear-view',false]])$(id).addEventListener('click',()=>{for(const model of filteredModelIDs())togglePolicyModel(rawModelID(model),checked);});
 
 if(window.parent!==window){document.body.classList.add('embedded');$('login-panel').hidden=true;$('session-state').textContent='正在连接 CPA 主页面';window.parent.postMessage({channel,type:'ready'},location.origin);setTimeout(()=>{if(!embedded){$('login-panel').hidden=false;$('session-state').textContent='请连接管理会话';}},2500);}
 
@@ -246,7 +259,7 @@ function renderAccounts(data) {
   const buttons=element('div','account-actions');
   const make=(text,fn,locked=false)=>{const b=element('button','',text);b.type='button';b.dataset.locked=String(locked);b.disabled=locked;b.addEventListener('click',()=>action(fn));buttons.append(b);return b;};
   make(account.refreshing?'读取中…':'刷新配额',async()=>{const result=await request('/accounts/refresh','POST',{id:account.id});renderAccounts(result);const detail=result.accounts?.find(item=>item.id===account.id)?.details;notice(detail?.error||detail?.tier_error||'账号信息已更新；5 分钟内重复查询使用缓存。',Boolean(detail?.error||detail?.tier_error));},account.refreshing);
-  make(account.active?'使用中':'切换使用',async()=>{renderAccounts(await request('/accounts/select','POST',{id:account.id}));renderCatalog({models:[]});notice('账号已切换。请更新模型目录，再在 CPA 插件列表重新加载插件以同步下游目录。');},account.active);
+  make(account.active?'使用中':'切换使用',async()=>{renderAccounts(await request('/accounts/select','POST',{id:account.id}));await discoverModels();notice('账号已切换并更新官方模型目录；草稿保留。请在 CPA 插件列表重新加载插件以同步下游目录。');},account.active);
   if(!account.legacy){make('删除',async()=>{if(!confirm('删除“'+account.label+'”在本插件保存的登录凭证？此操作不可撤销。'))return;renderAccounts(await request('/accounts/delete','POST',{id:account.id}));notice('登录凭证已删除。');},account.active).className='danger';}
   footer.append(buttons);card.append(footer);$('accounts').append(card);
  }
@@ -273,41 +286,57 @@ $('oauth-complete-form').addEventListener('submit',e=>{e.preventDefault();action
 $('oauth-cancel').addEventListener('click',()=>action(async()=>{renderOAuth(await request('/oauth/cancel','POST',{id:oauthJob.id}));$('oauth-code').value='';}));
 $('oauth-copy').addEventListener('click',()=>copy($('oauth-link').href,$('oauth-copy')));
 
-let policyLoaded=false, policyDirty=false;
+let policyLoaded=false, policyDirty=false, catalogReady=false;
+let policyDraft={mode:'all',allowlist:[],denylist:[]};
 function policyControls(){
  const disabled=(!managementKey&&!embedded)||busy;
- $('policy-editor').disabled=disabled||!policyLoaded;
+ $('policy-editor').disabled=disabled||!policyLoaded||!catalogReady;
  $('reload-policy').disabled=disabled;
- $('save-policy').disabled=disabled||!policyLoaded||!policyDirty;
- for(const input of document.querySelectorAll('.model-select input'))input.disabled=disabled||!policyLoaded;
+ $('save-policy').disabled=disabled||!policyLoaded||!catalogReady||!policyDirty;
+ for(const input of document.querySelectorAll('.model-select input,#policy-stale button,#policy-overrides button'))input.disabled=disabled||!policyLoaded||!catalogReady;
 }
-function policyEntries(id){return [...new Set($(id).value.split(/\r?\n/).map(x=>x.trim().replace(/^antigravity-acp\//,'')).filter(Boolean))];}
-function policyAllows(id){return policyLoaded&&!policyEntries('policy-denylist').includes(id)&&($('policy-mode').value==='all'||policyEntries('policy-allowlist').includes(id));}
+const rawModelID=id=>id.replace(/^antigravity-acp\//,'');
+function policyAllows(id){return policyLoaded&&!policyDraft.denylist.includes(id)&&(policyDraft.mode==='all'||policyDraft.allowlist.includes(id));}
+function policySelected(id){return policyDraft[policyDraft.mode==='allowlist'?'allowlist':'denylist'].includes(id);}
 function markPolicyDirty(){policyDirty=true;$('policy-save-state').textContent='有未保存的模型策略更改';policyControls();}
-function syncPolicyChecks(){for(const input of document.querySelectorAll('.model-select input'))input.checked=policyAllows(input.dataset.model);}
+function renderStalePolicy(){
+ const root=$('policy-stale'),overrides=$('policy-overrides');root.replaceChildren();overrides.replaceChildren();if(!policyLoaded)return;
+ const known=new Set(catalogReady?modelIDs.map(rawModelID):[]);
+ for(const field of ['allowlist','denylist'])for(const id of policyDraft[field])if(!known.has(id)||(field==='denylist'&&policyDraft.mode==='allowlist')){
+  const chip=element('div','policy-stale-chip');chip.append(element('code','',id),element('span','', (field==='allowlist'?'使用名单':'屏蔽名单')+' · '+(known.has(id)?'屏蔽优先，勾选使用仍被阻止':catalogReady?'未出现在当前官方目录':'目录未验证')+'（保留，不代表可用）'));
+  const remove=element('button','','移除此记录');remove.type='button';remove.dataset.model=id;remove.disabled=busy||!catalogReady;remove.setAttribute('aria-label','从'+(field==='allowlist'?'使用名单':'屏蔽名单')+'移除 '+id);remove.addEventListener('click',()=>{policyDraft[field]=policyDraft[field].filter(x=>x!==id);markPolicyDirty();syncPolicyChecks();});chip.append(remove);(known.has(id)?overrides:root).append(chip);
+ }
+}
+function syncPolicyChecks(){renderStalePolicy();for(const input of document.querySelectorAll('.model-select input')){input.checked=policySelected(input.dataset.model);const state=input.closest('.model-row').querySelector('.model-policy-state');if(state)state.textContent=!catalogReady?'上次目录 · 当前账号未验证':!policyLoaded?'等待策略加载':policyDraft.mode==='allowlist'&&policyDraft.denylist.includes(input.dataset.model)?'已屏蔽（已有屏蔽优先规则）':policyAllows(input.dataset.model)?'草稿：可用':'草稿：屏蔽';input.setAttribute('aria-label',(policyDraft.mode==='allowlist'?'使用 ':'屏蔽 ')+input.dataset.model);}
+ if(!catalogReady){$('policy-summary').textContent='当前账号目录未验证；保留策略和草稿，成功更新目录前不可保存。';$('policy-view-count').textContent='上次目录 '+modelIDs.length+'（非当前可用模型）';return;}
+ if(!policyLoaded){$('policy-summary').textContent='目录 '+modelIDs.length+' · 等待策略加载，尚不能判断可用或屏蔽数量';$('policy-view-count').textContent='当前搜索结果 '+filteredModelIDs().length;return;}
+ const selected=modelIDs.filter(id=>policySelected(rawModelID(id))).length,enabled=modelIDs.filter(id=>policyAllows(rawModelID(id))).length;
+ $('policy-summary').textContent='目录 '+modelIDs.length+' · 已勾选 '+selected+' · 可用 '+enabled+' · 屏蔽 '+(modelIDs.length-enabled)+'（草稿预览）';
+ $('policy-view-count').textContent='当前搜索结果 '+filteredModelIDs().length+' / 目录 '+modelIDs.length;
+ $('policy-explanation').textContent=policyDraft.mode==='allowlist'?'勾选 = 使用；未勾选 = 不开放。可以全部不选，此时所有模型被阻止。':'勾选 = 屏蔽；未勾选 = 可用。以后发现的新模型默认可用。';}
 function togglePolicyModel(id,checked){
- const allow=new Set(policyEntries('policy-allowlist')),deny=new Set(policyEntries('policy-denylist'));
- if(checked){deny.delete(id);if($('policy-mode').value==='allowlist')allow.add(id);}
- else if($('policy-mode').value==='all')deny.add(id);else allow.delete(id);
- $('policy-allowlist').value=[...allow].join('\n');$('policy-denylist').value=[...deny].join('\n');markPolicyDirty();syncPolicyChecks();
+ const field=policyDraft.mode==='allowlist'?'allowlist':'denylist';
+ const entries=new Set(policyDraft[field]);checked?entries.add(id):entries.delete(id);policyDraft[field]=[...entries];
+ if(checked&&field==='allowlist')policyDraft.denylist=policyDraft.denylist.filter(x=>x!==id);
+ markPolicyDirty();syncPolicyChecks();
 }
 function renderModelPolicy(data){
  policyLoaded=true;policyDirty=false;
  $('policy-mode').value=data.policy?.mode==='allowlist'?'allowlist':'all';
- $('policy-allowlist').value=(data.policy?.allowlist||[]).join('\n');$('policy-denylist').value=(data.policy?.denylist||[]).join('\n');
+ policyDraft={mode:$('policy-mode').value,allowlist:[...(data.policy?.allowlist||[])],denylist:[...(data.policy?.denylist||[])]};
  $('policy-save-state').textContent=data.invalid?'策略文件损坏，所有模型已阻止；请检查后保存修复。':'模型策略已加载';
  if(data.invalid)notice('模型策略文件损坏：当前所有模型被阻止。检查规则并保存可修复。',true);
- renderModels();policyControls();
+ renderModels();syncPolicyChecks();policyControls();
 }
 async function loadModelPolicy(){renderModelPolicy(await request('/model-policy'));}
-for(const id of ['policy-allowlist','policy-denylist'])$(id).addEventListener('input',()=>{markPolicyDirty();renderModels();});
-$('policy-mode').addEventListener('change',()=>{markPolicyDirty();renderModels();});
+$('policy-mode').addEventListener('change',()=>{policyDraft.mode=$('policy-mode').value;markPolicyDirty();syncPolicyChecks();});
 $('reload-policy').addEventListener('click',()=>action(async()=>{if(policyDirty&&!confirm('放弃未保存的模型策略更改并重新加载？'))return;await loadModelPolicy();}));
-$('model-policy-form').addEventListener('submit',event=>{event.preventDefault();action(async()=>{
- const policy={mode:$('policy-mode').value,allowlist:policyEntries('policy-allowlist'),denylist:policyEntries('policy-denylist')};
- for(const list of [policy.allowlist,policy.denylist])if(list.length>100||list.some(id=>!/^gemini-[A-Za-z0-9][A-Za-z0-9._-]{0,151}$/.test(id)))throw new Error('每个名单最多 100 条，请输入有效的 Gemini 模型 ID。');
+$('model-policy-form').addEventListener('submit',event=>{event.preventDefault();if(!policyLoaded||!catalogReady||!policyDirty)return;action(async()=>{
+ const policy={...policyDraft,allowlist:[...policyDraft.allowlist],denylist:[...policyDraft.denylist]};
+ for(const list of [policy.allowlist,policy.denylist])if(list.length>100||list.some(id=>!/^gemini-[A-Za-z0-9][A-Za-z0-9._-]{0,151}$/.test(id)))throw new Error('每个名单最多 100 条；目录或已有策略中的模型 ID 不符合后端格式，请移除该记录并重新更新目录。');
  if(JSON.stringify(policy).length>16384)throw new Error('模型策略内容过大。');
- renderModelPolicy(await request('/model-policy','POST',policy));
+ await request('/model-policy','POST',policy);
+ renderModelPolicy(await request('/model-policy'));
  $('policy-save-state').textContent='已保存 · 后续请求立即生效';notice('模型策略已保存。聊天、Agent 和缓存会话均遵循此策略；请在 CPA 插件列表重新加载插件以同步下游目录。');
 });});
 

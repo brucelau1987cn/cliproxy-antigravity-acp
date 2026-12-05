@@ -23,7 +23,7 @@ import (
 	"time"
 )
 
-var bridgeVersion = "0.15.0"
+var bridgeVersion = "0.15.1"
 
 type object = map[string]any
 type rpcError struct {
