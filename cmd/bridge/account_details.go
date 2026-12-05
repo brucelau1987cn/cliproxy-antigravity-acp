@@ -76,7 +76,7 @@ func (b *quotaOutput) Write(p []byte) (int, error) {
 // ACP 1.5.7 exposes the tier, but not quota. Its official read-only CLI command
 // is the fallback; never send /usage as an unadvertised ACP inference prompt.
 func readOfficialQuota(ctx context.Context, home string) ([]quotaGroup, error) {
-	cmd := exec.CommandContext(ctx, env("AGY_BINARY", "/usr/local/bin/agy"), "-p", "/usage", "--output-format", "json")
+	cmd := exec.CommandContext(ctx, officialAGYBinary(), "-p", "/usage", "--output-format", "json")
 	cmd.Dir = home
 	cmd.Env = accountEnvironment(home)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
