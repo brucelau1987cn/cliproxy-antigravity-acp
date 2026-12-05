@@ -156,7 +156,7 @@ func (m *accountManager) startLogin(label string) error {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(m.ctx, 5*time.Minute)
-	cmd := exec.Command(env("AGY_BINARY", "/usr/local/bin/agy"), "acp", "--login")
+	cmd := exec.Command(officialAGYBinary(), "acp", "--login")
 	cmd.Dir = home
 	cmd.Env = accountEnvironment(home)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}

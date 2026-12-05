@@ -1,0 +1,18 @@
+# Standalone NEW installation; never point at existing production data blindly.
+include:
+  - compose.yaml
+services:
+  cpa:
+    image: ${ACP_CPA_IMAGE:-ghcr.io/brucelau1987cn/cliproxy-antigravity-acp:cpa-latest}
+    restart: unless-stopped
+    depends_on:
+      bridge:
+        condition: service_healthy
+    ports:
+      - "${ACP_BIND:-127.0.0.1}:${ACP_PORT:-8317}:8317"
+    volumes:
+      - ./config.yaml:/CLIProxyAPI/config.yaml
+      - ./state/cpa-auth:/root/.cli-proxy-api
+      - ./state/cpa-logs:/CLIProxyAPI/logs
+      - ./state/bridge-token:/run/antigravity-acp-token:ro
+    networks: [cpanet]

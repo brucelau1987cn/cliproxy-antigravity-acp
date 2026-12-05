@@ -586,6 +586,11 @@ func (s *liveSession) prompt(blocks []object, tools []clientTool) {
 	}()
 }
 func runReusablePlan(w http.ResponseWriter, r *http.Request, plan responsePlan, writer agentWriter) {
+	// Plain chat also enters here directly, so check before any cache checkout.
+	if err := modelPolicies.check(plan.Request.Model); err != nil {
+		sendError(w, err)
+		return
+	}
 	writer = &tracedAgentWriter{agentWriter: writer, ctx: r.Context()}
 	home := env("HOME", "/home/acp")
 	if accounts != nil {

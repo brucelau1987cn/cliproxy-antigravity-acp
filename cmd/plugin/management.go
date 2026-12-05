@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-var pluginVersion = "0.14.3"
+var pluginVersion = "0.15.0"
 
 const resourceBase = "/v0/resource/plugins/antigravity-acp"
 const managementBase = "/v0/management/plugins/antigravity-acp"
@@ -57,6 +57,7 @@ func snapshotCatalog() catalogSnapshot {
 }
 
 var accountRoutes = map[string]string{
+	"/cli/status": "GET", "/cli/check": "POST", "/cli/update": "POST", "/cli/rollback": "POST",
 	"/settings": "POST",
 	"/accounts": "GET", "/accounts/refresh": "POST", "/accounts/select": "POST", "/accounts/rename": "POST", "/accounts/delete": "POST", "/oauth/start": "POST", "/oauth/status": "POST", "/oauth/complete": "POST", "/oauth/cancel": "POST",
 }
@@ -65,13 +66,15 @@ func managementRegistration() object {
 	result := object{
 		"resources": []object{
 			{"Path": "/overview", "Menu": "Antigravity ACP", "Description": "Gemini 通道状态、模型目录与请求路由"},
-			{"Path": "/version"}, {"Path": "/account-helpers.js"}, {"Path": "/app.js"}, {"Path": "/style.css"}, {"Path": "/logo.svg"}, {"Path": "/codex-models.json"},
+			{"Path": "/cli.js"}, {"Path": "/version"}, {"Path": "/account-helpers.js"}, {"Path": "/app.js"}, {"Path": "/style.css"}, {"Path": "/logo.svg"}, {"Path": "/codex-models.json"},
 		},
 		"routes": []object{
 			{"Method": "GET", "Path": managementBase + "/status"},
 			{"Method": "GET", "Path": managementBase + "/prompt-rules"},
 			{"Method": "POST", "Path": managementBase + "/prompt-rules"},
 			{"Method": "POST", "Path": managementBase + "/models/refresh"},
+			{"Method": "GET", "Path": managementBase + "/model-policy"},
+			{"Method": "POST", "Path": managementBase + "/model-policy"},
 		},
 	}
 	routes := result["routes"].([]object)
@@ -120,7 +123,7 @@ func callBridge(callback, method, path string, body []byte, timeout time.Duratio
 	if err = hostCall("host.http.do", request, &reply); err != nil {
 		return nil, err
 	}
-	if reply.StatusCode != http.StatusOK {
+	if reply.StatusCode < 200 || reply.StatusCode >= 300 {
 		return nil, &failure{"bridge_error", bridgeError(reply.Body), reply.StatusCode}
 	}
 	return reply.Body, nil
@@ -158,6 +161,7 @@ func handleManagement(raw []byte) (any, error) {
 		resourceBase + "/overview":           {"index.html", "text/html; charset=utf-8"},
 		resourceBase + "/codex-models.json":  {"codex-models.json", "application/json; charset=utf-8"},
 		resourceBase + "/account-helpers.js": {"account-helpers.js", "application/javascript; charset=utf-8"},
+		resourceBase + "/cli.js":             {"cli.js", "application/javascript; charset=utf-8"},
 		resourceBase + "/app.js":             {"app.js", "application/javascript; charset=utf-8"},
 		resourceBase + "/style.css":          {"style.css", "text/css; charset=utf-8"},
 		resourceBase + "/logo.svg":           {"logo.svg", "image/svg+xml"},
@@ -169,11 +173,19 @@ func handleManagement(raw []byte) (any, error) {
 		}
 		return managementResponse(200, asset.Type, b), nil
 	}
-	if method, ok := accountRoutes[strings.TrimPrefix(req.Path, managementBase)]; ok && strings.HasPrefix(req.Path, managementBase+"/") && req.Method == method {
+	method, accountRoute := accountRoutes[strings.TrimPrefix(req.Path, managementBase)]
+	policyRoute := req.Path == managementBase+"/model-policy" && (req.Method == "GET" || req.Method == "POST")
+	if policyRoute {
+		method = req.Method
+	}
+	if (accountRoute || policyRoute) && strings.HasPrefix(req.Path, managementBase+"/") && req.Method == method {
 		if len(req.Body) > 16<<10 {
 			return managementJSON(413, object{"error": "管理请求过大"}), nil
 		}
 		timeout := 12 * time.Second
+		if req.Path == managementBase+"/cli/check" {
+			timeout = 30 * time.Second
+		}
 		if req.Path == managementBase+"/accounts/refresh" {
 			timeout = 40 * time.Second
 		}
@@ -256,7 +268,7 @@ func handleManagement(raw []byte) (any, error) {
 		}
 		return managementJSON(200, object{"plugin_version": pluginVersion, "prompt": promptStatus(), "bridge": bridge, "catalog": snapshotCatalog(), "checked_at": time.Now().UTC().Format(time.RFC3339)}), nil
 	case req.Method == "POST" && req.Path == managementBase+"/models/refresh":
-		body, err := readBridge(req.HostCallbackID, "/v1/models", 40*time.Second)
+		body, err := readBridge(req.HostCallbackID, "/admin/models", 40*time.Second)
 		if err == nil {
 			err = rememberCatalog(body)
 		}

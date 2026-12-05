@@ -1,0 +1,18 @@
+host: "0.0.0.0"
+port: 8317
+auth-dir: /root/.cli-proxy-api
+api-keys:
+  - CHANGE_ME_API_KEY
+remote-management:
+  allow-remote: true
+  secret-key: CHANGE_ME_MANAGEMENT_KEY
+  disable-control-panel: false
+plugins:
+  enabled: true
+  dir: /opt/acp/plugins
+  configs:
+    antigravity-acp:
+      enabled: true
+      bridge_url: http://antigravity-acp-bridge:8328
+      token_file: /run/antigravity-acp-token
+      cpa_config_file: /CLIProxyAPI/config.yaml

@@ -1,6 +1,8 @@
 *
 !Dockerfile
-!bin/
-bin/*
-!bin/agy
-!bin/acp-bridge
+!go.mod
+!go.sum
+!cmd/
+!cmd/**
+!internal/
+!internal/**

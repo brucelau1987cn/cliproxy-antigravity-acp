@@ -9,7 +9,7 @@
 <article class="metric"><p>桥接服务</p><strong id="bridge-state">待连接</strong><span id="bridge-detail">连接管理会话后查看</span></article>
 <article class="metric"><p>可用 Gemini 模型</p><strong id="model-count">—</strong><span id="catalog-time">尚未读取模型目录</span></article>
 <article class="metric"><p>处理中请求</p><strong id="active-count">—</strong><span>当前桥接服务的并发请求</span></article>
-<article class="metric"><p>插件版本</p><strong id="plugin-version">0.14.3</strong><span id="bridge-version">桥接版本待获取</span></article>
+<article class="metric"><p>插件版本</p><strong id="plugin-version">0.15.0</strong><span id="bridge-version">桥接版本待获取</span></article>
 </section>
 <section class="panel route-panel" id="request-route" aria-labelledby="route-title">
 <div class="section-head"><div><p class="eyebrow">REQUEST ROUTE</p><h2 id="route-title">请求路由</h2><p>查看当前通道状态、会话复用统计与实际请求记录。</p></div><div class="route-actions"><label class="route-auto"><input type="checkbox" id="route-auto" checked><span>每 5 秒自动刷新</span></label><span id="route-state" class="badge">等待状态</span><button id="refresh-route" class="quiet" disabled>刷新路由 ↻</button></div></div>
@@ -47,6 +47,14 @@
 <p id="oauth-status" class="footnote" role="status" aria-live="polite"></p><div id="oauth-authorize" hidden><p class="footnote">1. 在新标签页打开 Google 授权链接，选择要添加的账号。</p><div class="oauth-actions"><a id="oauth-link" class="button-link" target="_blank" rel="noopener noreferrer">打开 Google 授权</a><button id="oauth-copy">复制链接</button></div><p class="footnote">2. 授权后复制最终页面的完整地址或授权码。即使回调页面无法打开，也可以复制地址栏中的地址。</p><form id="oauth-complete-form"><label class="field-label" for="oauth-code">回调地址或授权码</label><div class="input-row"><input id="oauth-code" type="password" autocomplete="off" placeholder="粘贴本次授权的回调地址或授权码" required><button id="oauth-complete" class="primary" type="submit">完成登录</button></div></form></div><button id="oauth-cancel" class="quiet" hidden>取消本次登录</button></div></section>
 <section class="panel"><div class="section-head"><div><h2>模型目录</h2><p id="model-description">使用完整模型名称，在聊天客户端或 Codex CLI 中选择 ACP 通道。</p></div><div class="actions"><button id="refresh-status" disabled>刷新状态</button><button id="refresh-models" class="primary" disabled>更新模型目录</button></div></div>
 <div class="toolbar"><label class="search-label" for="model-search">查找模型</label><input id="model-search" type="search" placeholder="输入模型名称" disabled><span class="muted">更新目录只发现模型，不发送聊天请求</span></div>
+<form id="model-policy-form">
+<fieldset id="policy-editor" disabled><legend>模型开放策略</legend>
+<label class="policy-mode-label" for="policy-mode">开放模式</label><select id="policy-mode"><option value="all">全部官方 Gemini 模型（默认）</option><option value="allowlist">仅开放白名单（可不选任何模型）</option></select>
+<p class="footnote">下方勾选模型即可启用或屏蔽。黑名单优先；白名单为空时不开放任何模型。策略跨账号保存，重启后保留。</p>
+<div class="policy-lists"><label for="policy-allowlist">白名单（每行一个模型 ID）<textarea id="policy-allowlist" rows="4" spellcheck="false" placeholder="gemini-4-argon"></textarea></label><label for="policy-denylist">黑名单（每行一个模型 ID）<textarea id="policy-denylist" rows="4" spellcheck="false" placeholder="antigravity-acp/gemini-4-hydrogen"></textarea></label></div>
+<p class="footnote">接受原始 Gemini ID 或完整前缀 ID。可以预存暂不可用的 ID，但只会开放当前官方目录中确实存在的模型；新模型出现后先更新目录再勾选，不会凭名称创建模型。</p>
+</fieldset><div class="rules-footer"><span id="policy-save-state" role="status" aria-live="polite">连接后加载模型策略</span><div class="actions"><button id="reload-policy" type="button" disabled>重新加载策略</button><button id="save-policy" type="submit" class="primary" disabled>保存模型策略</button></div></div>
+</form>
 <div id="models" class="model-list"><p class="empty">连接后显示最近一次成功获取的模型目录。</p></div>
 <p id="catalog-error" class="inline-error" hidden></p><p class="footnote">目录来自当前官方 CLI 账号。若模型可用性发生变化，请在 CPA 插件列表重新加载插件，同步下游模型目录。</p>
 </section>

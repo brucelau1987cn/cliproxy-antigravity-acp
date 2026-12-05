@@ -43,6 +43,28 @@ test('native web settings accepts only a boolean switch', () => {
  expect(resolveACPPayload('save-settings',{native_web:true,url:'https://example.com'})).toBeNull();
 });
 
+test('CLI actions are fixed and accept empty payloads only', () => {
+ for(const action of ['cli-status','cli-check','cli-update','cli-rollback']) {
+  expect(resolveACPAction(action)?.path).toBe('/v0/management/plugins/antigravity-acp/cli/'+action.replace('cli-',''));
+  expect(resolveACPAction(action)?.method).toBe(action==='cli-status'?'GET':'POST');
+ }
+ expect(resolveACPPayload('cli-status',undefined)).toBeUndefined();
+ for(const action of ['cli-check','cli-update','cli-rollback']) {
+  expect(resolveACPPayload(action,{})).toEqual({});
+  expect(resolveACPPayload(action,{url:'https://evil.test'})).toBeNull();
+ }
+});
+
+test('model policy uses bounded authenticated relay payloads', () => {
+ expect(resolveACPAction('model-policy')).toEqual({method:'GET',path:'/v0/management/plugins/antigravity-acp/model-policy'});
+ expect(resolveACPAction('save-model-policy')?.method).toBe('POST');
+ expect(resolveACPPayload('model-policy',undefined)).toBeUndefined();
+ const value={mode:'allowlist',allowlist:['gemini-4-argon'],denylist:[]};
+ expect(resolveACPPayload('save-model-policy',value)).toEqual(value);
+ expect(resolveACPPayload('save-model-policy',{mode:'allowlist',allowlist:[],denylist:[]})).toEqual({mode:'allowlist',allowlist:[],denylist:[]});
+ for(const invalid of [{...value,mode:'typo'},{...value,allowlist:['claude-x']},{...value,denylist:['gemini-x/path']},{...value,allowlist:Array(101).fill('gemini-x')},{...value,url:'https://evil.test'}]) expect(resolveACPPayload('save-model-policy',invalid)).toBeNull();
+});
+
  test("prompt rules use authenticated relay", () => {
   expect(resolveACPAction("prompt-rules")?.method).toBe("GET");
   expect(resolveACPAction("save-prompt-rules")?.path).toBe("/v0/management/plugins/antigravity-acp/prompt-rules");
